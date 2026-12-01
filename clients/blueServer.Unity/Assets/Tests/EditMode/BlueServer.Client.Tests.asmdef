@@ -1,7 +1,8 @@
 {
   "name": "BlueServer.Client.Tests",
   "references": [
-    "BlueServer.Client"
+    "BlueServer.Client",
+    "BlueServer.Client.Editor"
   ],
   "optionalUnityReferences": [
     "TestAssemblies"

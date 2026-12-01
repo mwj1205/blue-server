@@ -9,3 +9,8 @@
 *.csproj
 *.sln
 *.userprefs
+
+# game-data 원본에서 Editor가 생성하는 런타임 표시 데이터
+/Assets/Resources/BlueServerGameData/
+/Assets/Resources/BlueServerGameData.meta
+/Assets/Resources.meta
