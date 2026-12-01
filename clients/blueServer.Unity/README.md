@@ -193,6 +193,19 @@ Unity EditMode의 `InventoryListPacketCodecTests`는 빈/최대 목록과 310/31
 Material/CharacterShard/EventCurrency 아이템 각1종)을 준비해야 한다. 기존에 사용한 데모 계정을
 초기화하지 말고 새 테스트 계정을 사용한다. 실제 수령/사용/재전송 뒤 최신 인벤토리를 확인한다.
 
+## 아이템 표시 데이터 로더 (준비 단계)
+
+`ItemDisplayCatalogJsonLoader.Load(itemsJson, localizationJson)`는 서버와 같은
+`game-data/items/item-templates.v1.json` 및 `game-data/localization/ko-KR.v1.json`
+형식을 읽는다. 서버의 .NET 10 로더를 Unity에서 참조하지 않고 JSON 형식만 재사용한다.
+`ItemDisplayCatalog.GetName(id)`와 `GetDescription(id)`로 한국어 텍스트를 조회한다.
+누락 번역은 `[key]`, 미등록 ID는 `Item {id}`와 `Unknown item.`으로 구분한다.
+
+이번 단계는 파서와 테스트만 추가했다. 원본 데이터의 Unity 빌드 포함과 실제 화면 적용은
+아직 연결하지 않았으며, 실행 중 화면은 계속 ID와 종류를 표시한다. 서버/DB 변경은 없다.
+`ItemDisplayCatalogTests`가 저장소 원본 파일을 읽는 코드는 Editor 테스트 전용이다.
+JsonUtility는 알 수 없는 필드를 무시하므로 서버의 엄격한 JSON 필드 검증과는 차이가 있다.
+
 ## Mail 화면 검증
 
 현재 Mail 화면은 서버 기능 검증을 위한 IMGUI 화면입니다. 다음 순서로 확인합니다.
