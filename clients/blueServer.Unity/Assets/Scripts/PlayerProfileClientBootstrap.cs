@@ -3,6 +3,7 @@ using System.Threading;
 using BlueServer.Client.Mail;
 using BlueServer.Client.Network;
 using BlueServer.Client.Protocol;
+using BlueServer.Client.GameData;
 using UnityEngine;
 
 namespace BlueServer.Client
@@ -48,6 +49,7 @@ namespace BlueServer.Client
 
             try
             {
+                var displayCatalog = BundledItemDisplayCatalog.Load();
                 await _client.ConnectAsync(_lifetimeCts.Token);
 
                 var login = await _client.LoginAsync(
@@ -86,7 +88,7 @@ namespace BlueServer.Client
                 var mailState = new MailInboxState(_client);
                 mailState.SetInitialBalance(profile.Gold, profile.Gem);
                 var mailView = gameObject.AddComponent<MailInboxView>();
-                mailView.Initialize(mailState, _lifetimeCts.Token);
+                mailView.Initialize(mailState, displayCatalog, _lifetimeCts.Token);
 
                 await mailState.LoadFirstPageAsync(
                     MailPacketCodec.DefaultPageSize,
