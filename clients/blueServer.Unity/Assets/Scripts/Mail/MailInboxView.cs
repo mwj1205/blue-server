@@ -25,14 +25,22 @@ namespace BlueServer.Client.Mail
         private GUIStyle _resourceValueStyle;
         private int _inventoryCategory;
         private Vector2 _inventoryScrollPosition;
+        private ItemDisplayCatalog _displayCatalog;
+        private readonly string[] _boxLabels = new string[4];
+        private GUIStyle _itemTextStyle;
 
         public void Initialize(
             MailInboxState state,
+            ItemDisplayCatalog displayCatalog,
             CancellationToken cancellationToken)
         {
             if (state == null)
             {
                 throw new ArgumentNullException(nameof(state));
+            }
+            if (displayCatalog == null)
+            {
+                throw new ArgumentNullException(nameof(displayCatalog));
             }
 
             if (_initialized)
@@ -42,6 +50,11 @@ namespace BlueServer.Client.Mail
             }
 
             _state = state;
+            _displayCatalog = displayCatalog;
+            for (var i = 0; i < _boxLabels.Length; i++)
+            {
+                _boxLabels[i] = (3101 + i) + " / " + displayCatalog.GetName(3101 + i);
+            }
             _cancellationToken = cancellationToken;
             _initialized = true;
         }
@@ -53,6 +66,10 @@ namespace BlueServer.Client.Mail
                 return;
             }
 
+            if (_itemTextStyle == null)
+            {
+                _itemTextStyle = new GUIStyle(GUI.skin.label) { wordWrap = true, richText = false };
+            }
             // 작은 Game View에서도 두 패널이 겹치지 않도록 최소 논리 폭에 맞춰 축소한다.
             var scale = Mathf.Min(1f, Screen.width / 720f);
             var canvasWidth = Screen.width / scale;
@@ -154,13 +171,12 @@ namespace BlueServer.Client.Mail
             GUILayout.Label(_state.HasCurrentBalance ? _state.CurrentGem.ToString("N0") : "Unknown", _resourceValueStyle);
             GUILayout.Space(10f);
             GUILayout.Label("Boxes / server inventory");
-            var names = new[] { "Gold 100", "Gem 100", "Gold 20-200", "Gem 20-200" };
-            for (var i = 0; i < names.Length; i++)
+            for (var i = 0; i < _boxLabels.Length; i++)
             {
                 var itemId = 3101 + i;
                 int quantity;
                 GUILayout.BeginVertical(GUI.skin.box);
-                GUILayout.Label(itemId + " / " + names[i]);
+                GUILayout.Label(new GUIContent(_boxLabels[i], _displayCatalog.GetDescription(itemId)), _itemTextStyle);
                 GUILayout.Label(_state.TryGetInventoryQuantity(itemId, out quantity)
                     ? quantity.ToString("N0") : "Unknown", _resourceValueStyle);
                 GUILayout.EndVertical();
@@ -317,8 +333,10 @@ namespace BlueServer.Client.Mail
             }
             foreach (var item in mail.ItemAttachments)
             {
-                GUILayout.Label(string.Format("- Item {0}: total {1:N0}, claimed {2:N0}, remaining {3:N0}",
-                    item.ItemTemplateId, item.Quantity, item.ClaimedQuantity, item.RemainingQuantity));
+                GUILayout.Label(string.Format("- {0} (ID {1}): total {2:N0}, claimed {3:N0}, remaining {4:N0}",
+                    _displayCatalog.GetName(item.ItemTemplateId), item.ItemTemplateId,
+                    item.Quantity, item.ClaimedQuantity, item.RemainingQuantity), _itemTextStyle);
+                GUILayout.Label(_displayCatalog.GetDescription(item.ItemTemplateId), _itemTextStyle);
             }
 
             GUILayout.Space(6f);
@@ -368,7 +386,8 @@ namespace BlueServer.Client.Mail
             GUILayout.BeginVertical(GUI.skin.box);
             GUILayout.Label("Currency boxes (server test)");
             _boxIndex = GUILayout.SelectionGrid(_boxIndex,
-                new[] { "3101 Gold100", "3102 Gem100", "3103 Gold20-200", "3104 Gem20-200" }, 2);
+                _boxLabels, 2);
+            GUILayout.Label(_displayCatalog.GetDescription(3101 + _boxIndex), _itemTextStyle);
             GUILayout.BeginHorizontal();
             GUILayout.Label("Use quantity", GUILayout.Width(90f));
             _boxQuantity = GUILayout.TextField(_boxQuantity, 6, GUILayout.Width(80f));
@@ -407,11 +426,15 @@ namespace BlueServer.Client.Mail
             {
                 if (_inventoryCategory != 0 && (int)item.Type != _inventoryCategory) continue;
                 visibleCount++;
-                GUILayout.BeginHorizontal(GUI.skin.box);
-                GUILayout.Label(item.ItemTemplateId + " / " + item.Type);
+                GUILayout.BeginVertical(GUI.skin.box);
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(_displayCatalog.GetName(item.ItemTemplateId), _itemTextStyle);
                 GUILayout.Label(item.Quantity.ToString("N0") + (_state.IsInventoryFresh ? "" : " (stale)"));
                 if (!item.IsActive) GUILayout.Label("Inactive");
                 GUILayout.EndHorizontal();
+                GUILayout.Label("ID " + item.ItemTemplateId + " / " + item.Type);
+                GUILayout.Label(_displayCatalog.GetDescription(item.ItemTemplateId), _itemTextStyle);
+                GUILayout.EndVertical();
             }
             if (visibleCount == 0) GUILayout.Label(_state.IsInventoryFresh ? "No items in this category." : "No inventory snapshot.");
             GUILayout.EndScrollView();

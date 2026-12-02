@@ -1,0 +1,5 @@
+{
+  "name": "BlueServer.Client.Editor",
+  "references": ["BlueServer.Client"],
+  "includePlatforms": ["Editor"]
+}

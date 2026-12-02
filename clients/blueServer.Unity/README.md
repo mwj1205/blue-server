@@ -176,7 +176,9 @@ Access Token을 로그나 저장소 파일에 기록하지 않습니다.
 `Refresh inventory`는 지급 요청을 재전송하지 않고 목록만 다시 조회한다.
 조회 실패 시 이전 목록은 `(stale)`로 남기되 현재 보유량으로 취급하지 않고 새 상자 사용 버튼도
 비활성화한다. 연결 자체가 종료되었다면 Play Mode를 다시 시작해 재연결해야 한다.
-이름/설명/아이콘의 Catalog 표시 연결은 이번 작업 범위 밖이므로 ID와 종류를 표시한다.
+시작 시 동봉 Catalog를 한 번 읽고 인벤토리·메일 첨부·상자 선택/우측 패널에 이름을 표시한다.
+인벤토리와 메일 첨부, 선택한 상자에는 설명도 표시한다. ID와 종류는 진단용으로 함께 남긴다.
+아이콘은 아직 연결하지 않았다. 카테고리/수량/비활성 상태는 Catalog가 아니라 서버 응답이 기준이다.
 
 응답은 최대 10,000종/33프레임으로 제한하고, RequestId·순번·전체 개수·아이템 값을
 검증한 뒤 완성된 읽기 전용 목록만 반환한다. 수신 도중에는 기존 요청 잠금과 총 15초
@@ -192,6 +194,33 @@ Unity EditMode의 `InventoryListPacketCodecTests`는 빈/최대 목록과 310/31
 `ItemUseLiveServerTests`는 초기 상태의 전용 계정(상자4종 각999990개와 첨부20개 Mail4건,
 Material/CharacterShard/EventCurrency 아이템 각1종)을 준비해야 한다. 기존에 사용한 데모 계정을
 초기화하지 말고 새 테스트 계정을 사용한다. 실제 수령/사용/재전송 뒤 최신 인벤토리를 확인한다.
+
+## 아이템 표시 데이터와 빌드 동기화
+
+`ItemDisplayCatalogJsonLoader.Load(itemsJson, localizationJson)`는 서버와 같은
+`game-data/items/item-templates.v1.json` 및 `game-data/localization/ko-KR.v1.json`
+형식을 읽는다. 서버의 .NET 10 로더를 Unity에서 참조하지 않고 JSON 형식만 재사용한다.
+`ItemDisplayCatalog.GetName(id)`와 `GetDescription(id)`로 한국어 텍스트를 조회한다.
+누락 번역은 `[key]`, 미등록 ID는 `Item {id}`와 `Unknown item.`으로 구분한다.
+
+Editor 시작, Play 진입, Player 빌드 전에 `GameDataAssetSynchronizer`가 두 원본을 검증한 뒤
+`Assets/Resources/BlueServerGameData`에 JSON을 생성한다. 원본/생성 파일이 같으면 다시 쓰지 않는다.
+생성 파일과 메타데이터는 Git에서 제외하며 직접 수정하지 않는다. 편집은 저장소의 `game-data`에서 한다.
+원본이 없거나 잘못됐으면 Play와 빌드를 중단하며 기존 생성본만 믿고 계속 진행하지 않는다.
+수동 동기화는 메뉴 `Blue Server > Synchronize Item Display Data`에서 실행할 수 있다.
+
+런타임에서는 `BundledItemDisplayCatalog.Load()`가 Resources의 TextAsset을 읽으므로
+설치된 게임 옆에 저장소의 `game-data` 경로를 둘 필요가 없다. Editor/빌드 머신에는
+현재 저장소의 `clients/blueServer.Unity`와 `game-data` 디렉터리 구조가 필요하다.
+Bootstrap이 로딩한 Catalog를 MailInboxView.Initialize로 전달한다. 정의가 없는 테스트 아이템은
+대체 이름/설명으로 표시하며, Resources 자체가 없거나 잘못되면 시작 오류를 로그로 남긴다.
+표시 데이터로 서버 사용 권한을 판단하거나 수량을 추정하지 않는다. 서버/DB 변경은 없다.
+`ItemDisplayCatalogTests`가 저장소 원본 파일을 읽는 코드는 Editor 테스트 전용이다.
+JsonUtility는 알 수 없는 필드를 무시하므로 서버의 엄격한 JSON 필드 검증과는 차이가 있다.
+
+`GameDataAssetSynchronizerTests`는 생성/변경 없음/불일치 복구/원본 오류 거절과
+빌드 전처리 후 Resources에서 실제 이름·설명을 읽는 것을 검증한다.
+이 테스트는 Player 실행 파일을 만드는 전체 빌드 검증은 아니다.
 
 ## Mail 화면 검증
 
