@@ -72,6 +72,29 @@ dotnet test tests/blueServer.Game.IntegrationTests/blueServer.Game.IntegrationTe
 젬 변경은 저장 원자성을 확인하는 테스트 준비이며 아직 CharacterGachaService의 멱등성이나
 동시 요청·재추첨 방지·TCP 왕복을 검증한 것은 아니다. 테스트 시각은 PostgreSQL 마이크로초 정밀도를 사용한다.
 
+## 가챠 서비스 요청 멱등성 검증
+
+`CharacterGachaServiceIntegrationTests`는 적용된 `AddCharacterGachaRecords`와 PostgreSQL 연결만
+필요하다. API/Game 프로세스 없이 `DrawAsync(playerId, requestId, cancellationToken)`을 호출한다.
+
+```powershell
+dotnet test tests/blueServer.Game.IntegrationTests/blueServer.Game.IntegrationTests.csproj --configuration Release --no-build --filter "FullyQualifiedName~CharacterGachaServiceIntegrationTests"
+```
+
+최초 성공 시 젬 차감·재화 변경 이력·캐릭터·결과 기록이 함께 저장되는지 검사한다.
+테스트 Player의 잔액을 이후 0으로 바꿔도 같은 RequestId 재호출은 최초 결과를 반환하며,
+캐릭터·차감 이력·기록이 한 건씩만 존재하는지 확인한다. 잔액 부족은 성공 기록을 남기지 않는다.
+테스트 전용 데이터는 유지하며 기존 사용자 Player/정의는 변경하지 않는다.
+
+동시 테스트는 기존 `ConcurrentSaveInterceptor`로 두 요청의 첫 저장을 맞춰 실제 DB 충돌을 유도한다.
+같은 요청은 승자의 동일 결과를 복원하고, 서로 다른 요청은 한 요청만 성공하며 패자의 상태와
+추적 중 변경을 정리하는지 확인한다. 패자는 같은 RequestId로 다시 시도할 수 있다.
+이는 커밋 후 네트워크 응답 유실 장애를 주입한 테스트는 아니다.
+
+기존 `DrawAsync(playerId, cancellationToken)`는 호출마다 새 요청 ID를 만드는 임시 호환 경로다.
+TCP 패킷이 클라이언트 RequestId를 전달하도록 확장되기 전까지 실제 TCP 재요청은 보호되지 않는다.
+현재 가챠는 배너/횟수 입력 없는 단일 뽑기라 payload 충돌 비교는 없다.
+
 ## 인벤토리 조회 서비스 검증
 
 `InventoryListQueryServiceIntegrationTests`는 DB 연결 문자열만 필요하며 API/Game 실행은 필요 없다.
