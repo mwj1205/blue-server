@@ -45,6 +45,7 @@ public class GameDbContext : DbContext
     public DbSet<InventoryGrantRecordItem> InventoryGrantRecordItems =>
         Set<InventoryGrantRecordItem>();
     public DbSet<CurrencyBoxUseRecord> CurrencyBoxUseRecords => Set<CurrencyBoxUseRecord>();
+    public DbSet<CharacterGachaRecord> CharacterGachaRecords => Set<CharacterGachaRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -291,6 +292,40 @@ public class GameDbContext : DbContext
                 table.HasCheckConstraint(
                     "CK_InventoryItemChangeLogs_RequestId_NotEmpty",
                     "\"RequestId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+            });
+        });
+
+        modelBuilder.Entity<CharacterGachaRecord>(entity =>
+        {
+            entity.Property(record => record.CharacterName).IsRequired();
+            entity.HasIndex(record => new { record.PlayerId, record.RequestId }).IsUnique();
+            entity.HasIndex(record => new { record.PlayerId, record.ProcessedAt, record.Id });
+
+            entity.HasOne(record => record.Player)
+                .WithMany()
+                .HasForeignKey(record => record.PlayerId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(record => record.OwnedCharacter)
+                .WithOne()
+                .HasForeignKey<CharacterGachaRecord>(record => record.OwnedCharacterId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<CharacterTemplate>()
+                .WithMany()
+                .HasForeignKey(record => record.CharacterTemplateId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // 완료 결과는 갱신하지 않으며 중복 INSERT는 Unique Index로 제어한다.
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_CharacterGachaRecords_RequestId_NotEmpty",
+                    "\"RequestId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+                table.HasCheckConstraint("CK_CharacterGachaRecords_CharacterName_NotEmpty",
+                    "length(btrim(\"CharacterName\")) > 0");
+                table.HasCheckConstraint("CK_CharacterGachaRecords_Rarity_Positive", "\"Rarity\" > 0");
+                table.HasCheckConstraint("CK_CharacterGachaRecords_CostGem_Positive", "\"CostGem\" > 0");
+                table.HasCheckConstraint("CK_CharacterGachaRecords_RemainingGem_NonNegative", "\"RemainingGem\" >= 0");
+                table.HasCheckConstraint("CK_CharacterGachaRecords_BalanceBefore_Range",
+                    "\"RemainingGem\"::bigint + \"CostGem\" <= 2147483647");
             });
         });
 

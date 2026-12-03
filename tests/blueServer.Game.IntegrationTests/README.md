@@ -54,6 +54,24 @@ finally {
 - 동일 Request ID에 다른 payload 사용 시 멱등성 충돌
 - `RewardGrantRecords`, `RewardGrantItems` 지급 snapshot 저장
 
+## 가챠 결과 저장 구조 검증
+
+`CharacterGachaRecordIntegrationTests`는 `AddCharacterGachaRecords` Migration이 적용된
+PostgreSQL만 필요하며 API/Game 실행은 필요 없다. 위 연결 환경 변수를 설정한 뒤 실행한다.
+
+```powershell
+dotnet test tests/blueServer.Game.IntegrationTests/blueServer.Game.IntegrationTests.csproj --configuration Release --no-build --filter "FullyQualifiedName~CharacterGachaRecordIntegrationTests"
+```
+
+- 신규 캐릭터·결과 기록·젬 변경을 한 번 저장하고 생성 ID 연결과 당시 이름·등급 보존 확인
+- 같은 Player/RequestId 또는 같은 지급 캐릭터의 중복 기록 거절과 실패한 저장의 전체 롤백
+- 명시적 Transaction 롤백 후 캐릭터·기록 부재와 기존 잔액 보존
+- 빈 RequestId·0 비용·차감 전 잔액 범위 초과를 SQL로 요청해 DB Check 차단 확인
+
+새 테스트 Player/CharacterTemplate와 성공 기록은 유지한다. 기존 사용자 데이터는 변경하지 않는다.
+젬 변경은 저장 원자성을 확인하는 테스트 준비이며 아직 CharacterGachaService의 멱등성이나
+동시 요청·재추첨 방지·TCP 왕복을 검증한 것은 아니다. 테스트 시각은 PostgreSQL 마이크로초 정밀도를 사용한다.
+
 ## 인벤토리 조회 서비스 검증
 
 `InventoryListQueryServiceIntegrationTests`는 DB 연결 문자열만 필요하며 API/Game 실행은 필요 없다.

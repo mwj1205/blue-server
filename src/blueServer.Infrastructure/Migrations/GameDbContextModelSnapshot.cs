@@ -22,6 +22,70 @@ namespace blueServer.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("blueServer.Domain.Entities.CharacterGachaRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CharacterName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("CharacterTemplateId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CostGem")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("OwnedCharacterId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("PlayerId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Rarity")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RemainingGem")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CharacterTemplateId");
+
+                    b.HasIndex("OwnedCharacterId")
+                        .IsUnique();
+
+                    b.HasIndex("PlayerId", "RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("PlayerId", "ProcessedAt", "Id");
+
+                    b.ToTable("CharacterGachaRecords", t =>
+                        {
+                            t.HasCheckConstraint("CK_CharacterGachaRecords_BalanceBefore_Range", "\"RemainingGem\"::bigint + \"CostGem\" <= 2147483647");
+
+                            t.HasCheckConstraint("CK_CharacterGachaRecords_CharacterName_NotEmpty", "length(btrim(\"CharacterName\")) > 0");
+
+                            t.HasCheckConstraint("CK_CharacterGachaRecords_CostGem_Positive", "\"CostGem\" > 0");
+
+                            t.HasCheckConstraint("CK_CharacterGachaRecords_Rarity_Positive", "\"Rarity\" > 0");
+
+                            t.HasCheckConstraint("CK_CharacterGachaRecords_RemainingGem_NonNegative", "\"RemainingGem\" >= 0");
+
+                            t.HasCheckConstraint("CK_CharacterGachaRecords_RequestId_NotEmpty", "\"RequestId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+                        });
+                });
+
             modelBuilder.Entity("blueServer.Domain.Entities.CharacterTemplate", b =>
                 {
                     b.Property<int>("Id")
@@ -974,6 +1038,31 @@ namespace blueServer.Infrastructure.Migrations
                             RewardGem = 10,
                             RewardGold = 100
                         });
+                });
+
+            modelBuilder.Entity("blueServer.Domain.Entities.CharacterGachaRecord", b =>
+                {
+                    b.HasOne("blueServer.Domain.Entities.CharacterTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("CharacterTemplateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("blueServer.Domain.Entities.OwnedCharacter", "OwnedCharacter")
+                        .WithOne()
+                        .HasForeignKey("blueServer.Domain.Entities.CharacterGachaRecord", "OwnedCharacterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("blueServer.Domain.Entities.Player", "Player")
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("OwnedCharacter");
+
+                    b.Navigation("Player");
                 });
 
             modelBuilder.Entity("blueServer.Domain.Entities.CurrencyBoxUseRecord", b =>
