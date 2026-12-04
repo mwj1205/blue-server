@@ -106,8 +106,28 @@ TCP의 빈 요청도 이 경로를 사용하므로 재전송이 새 뽑기가 �
   별도의 hasRequestId 플래그는 없고 송신한 요청 형식에 맞춰 해석한다.
 - 같은 뽑기 재시도에는 같은 RequestId를 사용한다. 새 ID는 새 뽑기다. RemainingGem은 최초 응답 snapshot이며
   현재 잔액 조회가 아니다. 클라이언트는 미완성 응답을 폐기하고 다시 연결·로그인 후 같은 ID로 재시도해야 한다.
-- 응답의 UTF-8 문자열을 포함한 전체 길이가4096바이트를 넘으면 직렬화를 거절한다.
-- 패킷 계약/Handler 연결과 단위 검증은 구현했다. 실제 TCP 왕복·재연결 검증과 Unity 가챠 UI는 아직 미검증/미구현이다.
+- 현재 응답 직렬화에는 전체 4KB 제한 검사가 없어 관련 단위 테스트 2개가 실패한다.
+  PR 전에 응답 제한 정책과 구현·테스트를 일치시켜야 한다.
+- 실제 TCP 왕복·재연결은 아래 테스트로 확인한다. Unity 가챠 UI는 아직 구현하지 않았다.
+
+### TCP 가챠 재요청 통합 검증
+
+`CharacterGachaTcpIntegrationTests`는 Migration 적용된 PostgreSQL, Redis 및 같은 DB/JWT 설정을
+사용하는 최신 API/Game 프로세스가 필요하다. DB 연결 문자열과 `BLUE_SERVER_API_BASE_ADDRESS`,
+`BLUE_SERVER_GAME_HOST`, `BLUE_SERVER_GAME_PORT` 환경 변수를 준비한 뒤 실행한다.
+
+```powershell
+dotnet test tests/blueServer.Game.IntegrationTests/blueServer.Game.IntegrationTests.csproj --configuration Release --no-build --filter "FullyQualifiedName~CharacterGachaTcpIntegrationTests"
+```
+
+- 실제 회원가입·로그인 후 동일 요청의 응답 바이트가 재전송·재접속에서도 동일한지 검사한다.
+- 다른 뽑기로 잔액이 줄거나 0이 되어도 완료된 요청은 최초 결과를 복원한다.
+- 다른 Player의 같은 RequestId는 독립 처리하며, 기존 빈 요청은 매번 별도로 차감한다.
+- 미인증 뽑기의 차단, 잔액 부족 시 기록 부재, 잘못된 GUID의 연결 종료를 검사한다.
+- DB에서 Player 잔액과 캐릭터·성공 기록·차감 로그의 개수 및 요청 ID 연결을 확인한다.
+
+테스트 데이터는 유지한다. 요청 Write를 나누지만 실제 TCP 수신 경계까지 강제하는 것은 아니며,
+커밋 직후 응답 유실 장애를 주입하는 테스트도 아니다. 테스트 수신기는 프레임을 최대 4KB로 제한한다.
 
 ## 인벤토리 조회 서비스 검증
 
