@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace blueServer.Game.Packets;
 
 public sealed class CharacterGachaResultPacket

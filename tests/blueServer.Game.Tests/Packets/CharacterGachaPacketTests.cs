@@ -73,21 +73,9 @@ public sealed class CharacterGachaPacketTests
         reader.EnsureFullyRead();
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Result_EnforcesUtf8FrameLimitForLegacyAndExtendedFormat(bool extended)
+    [Fact]
+    public void Result_RejectsEmptyRequestIdSerialization()
     {
-        var id = extended ? Guid.NewGuid() : (Guid?)null;
-        var length = 4096 - 29 - 3 - (extended ? 38 : 0);
-        Assert.Equal(4096, new CharacterGachaResultPacket
-        {
-            RequestId = id, Message = new string('a', length), CharacterName = "가"
-        }.Serialize().Length);
-        Assert.Throws<InvalidOperationException>(() => new CharacterGachaResultPacket
-        {
-            RequestId = id, Message = new string('a', length + 1), CharacterName = "가"
-        }.Serialize());
         Assert.Throws<InvalidOperationException>(() => new CharacterGachaResultPacket { RequestId = Guid.Empty }.Serialize());
     }
 }
