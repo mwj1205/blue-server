@@ -54,6 +54,81 @@ finally {
 - 동일 Request ID에 다른 payload 사용 시 멱등성 충돌
 - `RewardGrantRecords`, `RewardGrantItems` 지급 snapshot 저장
 
+## 가챠 결과 저장 구조 검증
+
+`CharacterGachaRecordIntegrationTests`는 `AddCharacterGachaRecords` Migration이 적용된
+PostgreSQL만 필요하며 API/Game 실행은 필요 없다. 위 연결 환경 변수를 설정한 뒤 실행한다.
+
+```powershell
+dotnet test tests/blueServer.Game.IntegrationTests/blueServer.Game.IntegrationTests.csproj --configuration Release --no-build --filter "FullyQualifiedName~CharacterGachaRecordIntegrationTests"
+```
+
+- 신규 캐릭터·결과 기록·젬 변경을 한 번 저장하고 생성 ID 연결과 당시 이름·등급 보존 확인
+- 같은 Player/RequestId 또는 같은 지급 캐릭터의 중복 기록 거절과 실패한 저장의 전체 롤백
+- 명시적 Transaction 롤백 후 캐릭터·기록 부재와 기존 잔액 보존
+- 빈 RequestId·0 비용·차감 전 잔액 범위 초과를 SQL로 요청해 DB Check 차단 확인
+
+새 테스트 Player/CharacterTemplate와 성공 기록은 유지한다. 기존 사용자 데이터는 변경하지 않는다.
+젬 변경은 저장 원자성을 확인하는 테스트 준비이며 아직 CharacterGachaService의 멱등성이나
+동시 요청·재추첨 방지·TCP 왕복을 검증한 것은 아니다. 테스트 시각은 PostgreSQL 마이크로초 정밀도를 사용한다.
+
+## 가챠 서비스 요청 멱등성 검증
+
+`CharacterGachaServiceIntegrationTests`는 적용된 `AddCharacterGachaRecords`와 PostgreSQL 연결만
+필요하다. API/Game 프로세스 없이 `DrawAsync(playerId, requestId, cancellationToken)`을 호출한다.
+
+```powershell
+dotnet test tests/blueServer.Game.IntegrationTests/blueServer.Game.IntegrationTests.csproj --configuration Release --no-build --filter "FullyQualifiedName~CharacterGachaServiceIntegrationTests"
+```
+
+최초 성공 시 젬 차감·재화 변경 이력·캐릭터·결과 기록이 함께 저장되는지 검사한다.
+테스트 Player의 잔액을 이후 0으로 바꿔도 같은 RequestId 재호출은 최초 결과를 반환하며,
+캐릭터·차감 이력·기록이 한 건씩만 존재하는지 확인한다. 잔액 부족은 성공 기록을 남기지 않는다.
+테스트 전용 데이터는 유지하며 기존 사용자 Player/정의는 변경하지 않는다.
+
+동시 테스트는 기존 `ConcurrentSaveInterceptor`로 두 요청의 첫 저장을 맞춰 실제 DB 충돌을 유도한다.
+같은 요청은 승자의 동일 결과를 복원하고, 서로 다른 요청은 한 요청만 성공하며 패자의 상태와
+추적 중 변경을 정리하는지 확인한다. 패자는 같은 RequestId로 다시 시도할 수 있다.
+이는 커밋 후 네트워크 응답 유실 장애를 주입한 테스트는 아니다.
+
+기존 `DrawAsync(playerId, cancellationToken)`는 호출마다 새 요청 ID를 만드는 임시 호환 경로다.
+TCP의 빈 요청도 이 경로를 사용하므로 재전송이 새 뽑기가 된다. 확장 요청은 명시 RequestId 호출을 사용한다.
+현재 가챠는 배너/횟수 입력 없는 단일 뽑기라 payload 충돌 비교는 없다.
+
+### TCP 가챠 요청 ID 계약
+
+- Opcode6 요청은 기존 빈 payload 또는 `string RequestId`만 허용한다. string은 ushort 바이트 길이와
+  UTF-8의 GUID D 형식36바이트로 인코딩하며 전체 패킷은 각각4/42바이트다. 빈 GUID는 거절한다.
+- Session의 PlayerId만 사용한다. 알 수 없는 payload 길이/추가 바이트/잘못된 GUID는 서비스 호출 전에
+  PacketProtocolException으로 전달되며 기존 Session의 로그·연결 종료 처리를 따른다.
+- Opcode7 응답은 기존 Success/Message/OwnedCharacterId/CharacterTemplateId/CharacterName/Rarity/
+  RemainingGem 순서를 유지한다. 확장 요청에만 끝에 string RequestId를 덧붙이며 실패 응답에도 포함한다.
+  별도의 hasRequestId 플래그는 없고 송신한 요청 형식에 맞춰 해석한다.
+- 같은 뽑기 재시도에는 같은 RequestId를 사용한다. 새 ID는 새 뽑기다. RemainingGem은 최초 응답 snapshot이며
+  현재 잔액 조회가 아니다. 클라이언트는 미완성 응답을 폐기하고 다시 연결·로그인 후 같은 ID로 재시도해야 한다.
+- 가챠 응답 직렬화에는 별도 4KB 제한을 두지 않는다. 전체 길이의 ushort 범위 검사와
+  공통 문자열 검증은 유지한다. 서버 수신 및 다른 패킷의 크기 제한을 변경한 것은 아니다.
+- 실제 TCP 왕복·재연결은 아래 테스트로 확인한다. Unity 가챠 UI는 아직 구현하지 않았다.
+
+### TCP 가챠 재요청 통합 검증
+
+`CharacterGachaTcpIntegrationTests`는 Migration 적용된 PostgreSQL, Redis 및 같은 DB/JWT 설정을
+사용하는 최신 API/Game 프로세스가 필요하다. DB 연결 문자열과 `BLUE_SERVER_API_BASE_ADDRESS`,
+`BLUE_SERVER_GAME_HOST`, `BLUE_SERVER_GAME_PORT` 환경 변수를 준비한 뒤 실행한다.
+
+```powershell
+dotnet test tests/blueServer.Game.IntegrationTests/blueServer.Game.IntegrationTests.csproj --configuration Release --no-build --filter "FullyQualifiedName~CharacterGachaTcpIntegrationTests"
+```
+
+- 실제 회원가입·로그인 후 동일 요청의 응답 바이트가 재전송·재접속에서도 동일한지 검사한다.
+- 다른 뽑기로 잔액이 줄거나 0이 되어도 완료된 요청은 최초 결과를 복원한다.
+- 다른 Player의 같은 RequestId는 독립 처리하며, 기존 빈 요청은 매번 별도로 차감한다.
+- 미인증 뽑기의 차단, 잔액 부족 시 기록 부재, 잘못된 GUID의 연결 종료를 검사한다.
+- DB에서 Player 잔액과 캐릭터·성공 기록·차감 로그의 개수 및 요청 ID 연결을 확인한다.
+
+테스트 데이터는 유지한다. 요청 Write를 나누지만 실제 TCP 수신 경계까지 강제하는 것은 아니며,
+커밋 직후 응답 유실 장애를 주입하는 테스트도 아니다. 테스트 수신기는 프레임을 최대 4KB로 제한한다.
+
 ## 인벤토리 조회 서비스 검증
 
 `InventoryListQueryServiceIntegrationTests`는 DB 연결 문자열만 필요하며 API/Game 실행은 필요 없다.
