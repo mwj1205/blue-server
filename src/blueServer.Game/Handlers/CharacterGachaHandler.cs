@@ -22,13 +22,17 @@ public sealed class CharacterGachaHandler : IPacketHandler
         var playerId = session.PlayerId ??
             throw new InvalidOperationException("Character gacha handler requires authenticated session.");
 
-        var result = await _gachaService.DrawAsync(playerId, cancellationToken);
-        await SendResultAsync(session, result, cancellationToken);
+        var request = CharacterGachaRequestPacket.Read(reader);
+        var result = request.RequestId is { } requestId
+            ? await _gachaService.DrawAsync(playerId, requestId, cancellationToken)
+            : await _gachaService.DrawAsync(playerId, cancellationToken);
+        await SendResultAsync(session, result, request.RequestId, cancellationToken);
     }
 
     private static Task SendResultAsync(
         Session session,
         CharacterGachaResult result,
+        Guid? requestId,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -41,7 +45,8 @@ public sealed class CharacterGachaHandler : IPacketHandler
             CharacterTemplateId = result.CharacterTemplateId,
             CharacterName = result.CharacterName,
             Rarity = result.Rarity,
-            RemainingGem = result.RemainingGem
+            RemainingGem = result.RemainingGem,
+            RequestId = requestId
         };
 
         return session.SendAsync(packet.Serialize(), cancellationToken);

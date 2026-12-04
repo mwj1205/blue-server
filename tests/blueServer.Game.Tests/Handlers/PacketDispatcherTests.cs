@@ -62,6 +62,7 @@ public sealed class PacketDispatcherTests
     [InlineData(Opcode.Chat)]
     [InlineData(Opcode.CurrencyBoxUse)]
     [InlineData(Opcode.InventoryList)]
+    [InlineData(Opcode.CharacterGacha)]
     public async Task DispatchAsync_DoesNotCallHandler_WhenSessionIsUnauthenticatedAndOpcodeRequiresLogin(Opcode opcode)
     {
         var handler = new RecordingPacketHandler();

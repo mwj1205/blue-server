@@ -92,8 +92,22 @@ dotnet test tests/blueServer.Game.IntegrationTests/blueServer.Game.IntegrationTe
 이는 커밋 후 네트워크 응답 유실 장애를 주입한 테스트는 아니다.
 
 기존 `DrawAsync(playerId, cancellationToken)`는 호출마다 새 요청 ID를 만드는 임시 호환 경로다.
-TCP 패킷이 클라이언트 RequestId를 전달하도록 확장되기 전까지 실제 TCP 재요청은 보호되지 않는다.
+TCP의 빈 요청도 이 경로를 사용하므로 재전송이 새 뽑기가 된다. 확장 요청은 명시 RequestId 호출을 사용한다.
 현재 가챠는 배너/횟수 입력 없는 단일 뽑기라 payload 충돌 비교는 없다.
+
+### TCP 가챠 요청 ID 계약
+
+- Opcode6 요청은 기존 빈 payload 또는 `string RequestId`만 허용한다. string은 ushort 바이트 길이와
+  UTF-8의 GUID D 형식36바이트로 인코딩하며 전체 패킷은 각각4/42바이트다. 빈 GUID는 거절한다.
+- Session의 PlayerId만 사용한다. 알 수 없는 payload 길이/추가 바이트/잘못된 GUID는 서비스 호출 전에
+  PacketProtocolException으로 전달되며 기존 Session의 로그·연결 종료 처리를 따른다.
+- Opcode7 응답은 기존 Success/Message/OwnedCharacterId/CharacterTemplateId/CharacterName/Rarity/
+  RemainingGem 순서를 유지한다. 확장 요청에만 끝에 string RequestId를 덧붙이며 실패 응답에도 포함한다.
+  별도의 hasRequestId 플래그는 없고 송신한 요청 형식에 맞춰 해석한다.
+- 같은 뽑기 재시도에는 같은 RequestId를 사용한다. 새 ID는 새 뽑기다. RemainingGem은 최초 응답 snapshot이며
+  현재 잔액 조회가 아니다. 클라이언트는 미완성 응답을 폐기하고 다시 연결·로그인 후 같은 ID로 재시도해야 한다.
+- 응답의 UTF-8 문자열을 포함한 전체 길이가4096바이트를 넘으면 직렬화를 거절한다.
+- 패킷 계약/Handler 연결과 단위 검증은 구현했다. 실제 TCP 왕복·재연결 검증과 Unity 가챠 UI는 아직 미검증/미구현이다.
 
 ## 인벤토리 조회 서비스 검증
 
