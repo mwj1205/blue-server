@@ -2,7 +2,11 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
 using blueServer.Infrastructure;
+using blueServer.Infrastructure.Currencies;
+using blueServer.Infrastructure.GameData;
+using blueServer.Infrastructure.Items;
 using blueServer.Infrastructure.Observability;
+using blueServer.Infrastructure.Rewards;
 using Elastic.Apm.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Orleans.Configuration;
@@ -99,6 +103,16 @@ builder.Services.AddPooledDbContextFactory<GameDbContext>(options =>
 {
     options.UseNpgsql(connectionString);
 });
+
+// 플레이어 쓰기 Grain이 호출별 scope에서 상자 사용 트랜잭션을 실행한다.
+var gameData = await new EmbeddedGameDataLoader().LoadAsync();
+builder.Services.AddSingleton(gameData.CurrencyBoxCatalog);
+builder.Services.AddSingleton<ICurrencyBoxRandom, CryptographicCurrencyBoxRandom>();
+builder.Services.AddSingleton<CurrencyBoxRewardCalculator>();
+builder.Services.AddScoped<CurrencyChangeService>();
+builder.Services.AddScoped<InventoryChangeService>();
+builder.Services.AddScoped<RewardGrantService>();
+builder.Services.AddScoped<CurrencyBoxUseService>();
 
 if (builder.Configuration.GetValue<bool>(
         "Observability:ElasticApmEnabled"))
