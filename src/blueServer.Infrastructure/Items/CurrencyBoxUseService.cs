@@ -11,7 +11,7 @@ using Npgsql;
 namespace blueServer.Infrastructure.Items;
 
 /// <summary>상위 사용 처리. 호출별 Scoped DbContext에서 트랜잭션을 소유한다.</summary>
-public sealed class CurrencyBoxUseService
+public sealed class CurrencyBoxUseService : ICurrencyBoxUseService
 {
     private readonly GameDbContext _db;
     private readonly InventoryChangeService _inventory;
@@ -33,6 +33,12 @@ public sealed class CurrencyBoxUseService
         _calculator = calculator;
         _boxes = catalog.Boxes.ToDictionary(box => box.ItemTemplateId);
     }
+
+    Task<CurrencyBoxUseResult> ICurrencyBoxUseService.UseAsync(
+        long playerId,
+        CurrencyBoxUseRequest request,
+        CancellationToken cancellationToken) =>
+        UseAsync(playerId, request, DateTime.UtcNow, cancellationToken);
 
     public async Task<CurrencyBoxUseResult> UseAsync(
         long playerId,
