@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Orleans\blueServer.GrainContracts\blueServer.GrainContracts.csproj" />
+    <ProjectReference Include="..\Orleans\blueServer.OrleansClient\blueServer.OrleansClient.csproj" />
     <ProjectReference Include="..\blueServer.Domain\blueServer.Domain.csproj" />
     <ProjectReference Include="..\blueServer.Infrastructure\blueServer.Infrastructure.csproj" />
   </ItemGroup>
