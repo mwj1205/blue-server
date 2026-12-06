@@ -20,7 +20,7 @@ public static class CurrencyBoxEndpoints
 
     private static async Task<IResult> UseCurrencyBoxAsync(
         ClaimsPrincipal user,
-        CurrencyBoxUseService currencyBoxUseService,
+        ICurrencyBoxUseService currencyBoxUseService,
         int itemTemplateId,
         CurrencyBoxUseBody request,
         CancellationToken cancellationToken)
@@ -51,7 +51,6 @@ public static class CurrencyBoxEndpoints
         var result = await currencyBoxUseService.UseAsync(
             playerId,
             new CurrencyBoxUseRequest(itemTemplateId, request.Quantity, request.RequestId),
-            DateTime.UtcNow,
             cancellationToken);
 
         return ToResponse(result);

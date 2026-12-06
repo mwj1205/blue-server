@@ -5,9 +5,9 @@ namespace blueServer.Game.Handlers;
 
 public sealed class CurrencyBoxUseHandler : IPacketHandler
 {
-    private readonly CurrencyBoxUseService _currencyBoxUseService;
+    private readonly ICurrencyBoxUseService _currencyBoxUseService;
 
-    public CurrencyBoxUseHandler(CurrencyBoxUseService currencyBoxUseService)
+    public CurrencyBoxUseHandler(ICurrencyBoxUseService currencyBoxUseService)
     {
         _currencyBoxUseService = currencyBoxUseService;
     }
@@ -26,7 +26,6 @@ public sealed class CurrencyBoxUseHandler : IPacketHandler
         var result = await _currencyBoxUseService.UseAsync(
             playerId,
             new CurrencyBoxUseRequest(request.ItemTemplateId, request.Quantity, request.RequestId),
-            DateTime.UtcNow,
             cancellationToken);
 
         await session.SendAsync(

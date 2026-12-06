@@ -16,6 +16,7 @@ using blueServer.Infrastructure.GameData;
 using blueServer.Infrastructure.Items;
 using blueServer.Infrastructure.Mails;
 using blueServer.Infrastructure.Rewards;
+using blueServer.OrleansClient.PlayerCommands;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using Elastic.Apm.EntityFrameworkCore;
@@ -86,7 +87,7 @@ var gameData = await new EmbeddedGameDataLoader().LoadAsync();
 builder.Services.AddSingleton(gameData.CurrencyBoxCatalog);
 builder.Services.AddSingleton<ICurrencyBoxRandom, CryptographicCurrencyBoxRandom>();
 builder.Services.AddSingleton<CurrencyBoxRewardCalculator>();
-builder.Services.AddScoped<CurrencyBoxUseService>();
+builder.Services.AddCurrencyBoxUseRouting(builder.Configuration);
 
 if (orleansEnabled)
 {
