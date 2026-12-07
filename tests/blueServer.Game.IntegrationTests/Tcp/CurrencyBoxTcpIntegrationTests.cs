@@ -151,10 +151,10 @@ public sealed class CurrencyBoxTcpIntegrationTests
         Assert.Equal(4, await verify.RewardGrantRecords.CountAsync(record => record.PlayerId == playerId, ct));
     }
 
-    private static byte[] Request(int itemId, int quantity, Guid requestId) =>
+    internal static byte[] Request(int itemId, int quantity, Guid requestId) =>
         new CurrencyBoxUseRequestPacket { ItemTemplateId = itemId, Quantity = quantity, RequestId = requestId }.Serialize();
 
-    private static async Task<byte[]> ReadFrameAsync(NetworkStream stream, CancellationToken ct)
+    internal static async Task<byte[]> ReadFrameAsync(NetworkStream stream, CancellationToken ct)
     {
         var header = new byte[2];
         await stream.ReadExactlyAsync(header, ct);
@@ -166,7 +166,7 @@ public sealed class CurrencyBoxTcpIntegrationTests
         return bytes;
     }
 
-    private static CurrencyBoxUsePacketSnapshot? ReadResult(
+    internal static CurrencyBoxUsePacketSnapshot? ReadResult(
         byte[] bytes, Guid requestId, CurrencyBoxUsePacketStatus expected)
     {
         var reader = new PacketReader(bytes);
