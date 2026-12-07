@@ -232,6 +232,23 @@ HTTP에서는 실제 난수원의 합계 범위(2개 사용 시 40~400)를 확�
 이 테스트는 네트워크 장애 주입이나 응답 유실을 강제로 재현하는 테스트는 아니다.
 생성한 테스트 Player와 이력은 삭제하지 않으며 수동 테스트 계정과 분리한다.
 
+### Orleans 상자 사용 순차 실행 검증
+
+`CurrencyBoxOrleansOrderingIntegrationTests`는 `BLUE_SERVER_INTEGRATION_CONNECTION_STRING`과
+`AddCurrencyBoxUseRecords` Migration, 활성 상자 3101이 있는 테스트 DB가 필요하다.
+실제 Orleans Silo, HTTP 엔드포인트, TCP Session을 테스트 프로세스가 루프백에서 실행한다.
+별도로 API·Game·Silo를 띄우거나 Redis에 연결할 필요는 없다.
+
+```powershell
+dotnet test tests/blueServer.Game.IntegrationTests/blueServer.Game.IntegrationTests.csproj --configuration Release --filter "FullyQualifiedName~CurrencyBoxOrleansOrderingIntegrationTests"
+```
+
+상자가 하나인 테스트 Player의 HTTP 요청을 저장 직전에 대기시키고 다른 RequestId의 TCP 요청을 보낸다.
+Orleans 10.2.1의 큐 진단으로 TCP 요청이 실제 대기 중인지 확인한 뒤 HTTP 저장을 재개한다.
+TCP 요청의 Grain 실행 진입이 DB 커밋 이후인지, 응답이 수량 부족인지, 차감과 지급이 한 번씩만
+남는지 확인한다. 큐 진단 문구가 바뀌는 Orleans 업그레이드에서는 테스트 관측 방식도 확인해야 한다.
+테스트 데이터는 유지한다. 실제 배포의 Redis 클러스터링, 다중 Silo, 장애 복구는 이 테스트 범위가 아니다.
+
 ## Mail HTTP API 통합 검증
 
 단일 수령 `POST /players/me/mails/{mailId}/claim`은 JSON 본문의 `requestId`(비어 있지 않은 GUID)가 필요하다.

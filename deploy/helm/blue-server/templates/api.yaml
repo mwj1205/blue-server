@@ -131,6 +131,8 @@ spec:
                 configMapKeyRef:
                   name: {{ include "blue-server.configMapName" . }}
                   key: ORLEANS_ENABLED
+            - name: Orleans__PlayerCommandsEnabled
+              value: {{ .Values.orleans.playerCommandsEnabled | default false | quote }}
             - name: Orleans__ClusteringMode
               valueFrom:
                 configMapKeyRef:

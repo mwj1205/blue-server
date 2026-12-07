@@ -60,3 +60,11 @@ Orleans__ClusteringMode=Redis
 ```
 
 Kubernetes hosting은 Pod에서 전달받은 `POD_NAME`, `POD_NAMESPACE`, `POD_IP`, `ORLEANS_SERVICE_ID`, `ORLEANS_CLUSTER_ID`를 사용한다. 이 환경 변수와 Orleans label, ServiceAccount 권한은 Kubernetes 매니페스트 단계에서 구성한다.
+
+## 플레이어 쓰기 Grain 연결
+
+- 상자 사용은 기본적으로 API/Game에서 PostgreSQL을 직접 호출한다. 프로필 조회에 Orleans를 사용해도 기본값은 바뀌지 않는다.
+- `Orleans__Enabled=true`인 API와 Game 양쪽에 `Orleans__PlayerCommandsEnabled=true`를 설정하면
+  두 경로가 같은 플레이어의 `PlayerCommandGrain`으로 연결된다. Helm에서는 `orleans.playerCommandsEnabled=true`로 두 배포를 함께 설정한다.
+- 먼저 해당 Grain을 포함한 Silo를 배포하고, API/Game이 같은 Orleans 클러스터와 같은 PostgreSQL을 사용하도록 구성한다.
+- Grain 호출이 실패해도 DB 직접 실행으로 우회하지 않는다. 호출 결과가 불명확하면 같은 `RequestId`로 재시도한다.

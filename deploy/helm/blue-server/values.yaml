@@ -109,6 +109,7 @@ silo:
 
 orleans:
   enabled: true
+  playerCommandsEnabled: false
   hostingMode: Kubernetes
   clusteringMode: Redis
   clusterId: blue-server-local
